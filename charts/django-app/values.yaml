@@ -1,0 +1,46 @@
+replicaCount: 2
+
+image:
+  repository: dev-ops-ecr
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: LoadBalancer
+  port: 8000
+
+ingress:
+  enabled: false
+
+resources:
+  limits:
+    cpu: 200m
+    memory: 256Mi
+  requests:
+    cpu: 100m
+    memory: 128Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+config:
+  DEBUG: "True"
+  ALLOWED_HOSTS: "*"
+  POSTGRES_PORT: 5432
+  POSTGRES_HOST: db 
+  POSTGRES_USER: django_user
+  POSTGRES_DB: django_db
+
+
+probes:
+  liveness:
+    path: /
+    initialDelaySeconds: 30
+    periodSeconds: 10
+  readiness:
+    path: /
+    initialDelaySeconds: 30
+    periodSeconds: 10

@@ -1,0 +1,14 @@
+*.pyc
+__pycache__/
+db.sqlite3
+.DS_Store
+.env
+*.tfvars
+*.tfvars.json
+
+.terraform/
+*.tfstate
+*.tfstate.*
+errored.tfstate
+.terraform.lock.hcl
+values-secrets.yaml
