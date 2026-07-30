@@ -5,8 +5,9 @@ resource "helm_release" "jenkins" {
   chart            = "jenkins"
   version          = "5.8.27"
   create_namespace = true
-  timeout          = 180
-  wait             = true
+  timeout          = 600
+  wait             = false
+  atomic           = false
 
   values = [
     file("${path.module}/values.yaml")

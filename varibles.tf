@@ -38,12 +38,12 @@ variable "cluster_name" {
 
 variable "instance_type" {
   type    = string
-  default = "t3.micro"
+  default = "t3.medium"
 }
 
 variable "desired_size" {
   type    = number
-  default = 2
+  default = 3
 }
 
 variable "max_size" {
