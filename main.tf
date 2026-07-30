@@ -12,19 +12,16 @@ terraform {
     }
     kubernetes = {
       source  = "hashicorp/kubernetes"
-      version = "~> 3.0"
+      version = "~> 2.0"
     }
   }
-}
-
-resource "aws_ecr_repository" "app" {
-  name                 = var.ecr_repository_name
-  image_tag_mutability = "MUTABLE"
 }
 
 provider "aws" {
   region = var.aws_region
 }
+
+# --- Мережа та Backend ---
 
 module "s3_backend" {
   source      = "./modules/s3-backend"
@@ -47,6 +44,8 @@ module "ecr" {
   scan_on_push = true
 }
 
+# --- EKS Кластер ---
+
 module "eks" {
   source        = "./modules/eks"
   cluster_name  = var.cluster_name
@@ -57,35 +56,33 @@ module "eks" {
   min_size      = var.min_size
 }
 
-
-data "aws_eks_cluster" "eks" {
-  name = module.eks.eks_cluster_name
-}
-
+# --- Провайдери Helm та Kubernetes ---
 
 provider "helm" {
   kubernetes {
-    host                   = data.aws_eks_cluster.eks.endpoint
-    cluster_ca_certificate = base64decode(data.aws_eks_cluster.eks.certificate_authority[0].data)
+    host                   = module.eks.eks_cluster_endpoint
+    cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority_data)
 
     exec {
       api_version = "client.authentication.k8s.io/v1beta1"
-      args        = ["eks", "get-token", "--cluster-name", data.aws_eks_cluster.eks.name, "--region", var.aws_region]
+      args        = ["eks", "get-token", "--cluster-name", module.eks.eks_cluster_name, "--region", var.aws_region]
       command     = "aws"
     }
   }
 }
 
 provider "kubernetes" {
-  host                   = data.aws_eks_cluster.eks.endpoint
-  cluster_ca_certificate = base64decode(data.aws_eks_cluster.eks.certificate_authority[0].data)
+  host                   = module.eks.eks_cluster_endpoint
+  cluster_ca_certificate = base64decode(module.eks.cluster_certificate_authority_data)
 
   exec {
     api_version = "client.authentication.k8s.io/v1beta1"
-    args        = ["eks", "get-token", "--cluster-name", data.aws_eks_cluster.eks.name, "--region", var.aws_region]
+    args        = ["eks", "get-token", "--cluster-name", module.eks.eks_cluster_name, "--region", var.aws_region]
     command     = "aws"
   }
 }
+
+# --- Прикладні Модулі ---
 
 module "jenkins" {
   source             = "./modules/jenkins"
@@ -106,33 +103,37 @@ module "argo_cd" {
   depends_on = [module.eks]
 }
 
+module "monitoring" {
+  source = "./modules/monitoring"
+
+  grafana_admin_password = "your-secure-password"
+
+  depends_on = [module.eks]
+}
+
 module "rds" {
   source = "./modules/rds"
 
-  name                = "myapp-db"
-  use_aurora          = false
-  aurora_reader_count = 1
-
-  # --- RDS-only ---
+  name                       = "myapp-db"
+  use_aurora                 = false
+  aurora_reader_count        = 1
   engine                     = "postgres"
   engine_version             = "17"
   parameter_group_family_rds = "postgres17"
 
-  # Common
-  instance_class     = "db.t3.micro"
-  allocated_storage  = 20
-  db_name            = "myapp"
-  username           = var.db_username
-  password           = var.db_password
-  subnet_private_ids = module.vpc.private_subnets
-  subnet_public_ids  = module.vpc.public_subnets
-
-  publicly_accessible = false
-  allowed_cidr_blocks = [module.vpc.vpc_cidr_block]
-
+  instance_class          = "db.t3.micro"
+  allocated_storage       = 20
+  db_name                 = "myapp"
+  username                = var.db_username
+  password                = var.db_password
+  subnet_private_ids      = module.vpc.private_subnets
+  subnet_public_ids       = module.vpc.public_subnets
+  publicly_accessible     = false
+  allowed_cidr_blocks     = [module.vpc.vpc_cidr_block]
   vpc_id                  = module.vpc.vpc_id
   multi_az                = true
   backup_retention_period = 1
+
   parameters = {
     max_connections            = "200"
     log_min_duration_statement = "500"
@@ -142,13 +143,4 @@ module "rds" {
     Environment = "dev"
     Project     = "myapp"
   }
-}
-
-module "monitoring" {
-  source = "./modules/monitoring"
-
-  grafana_admin_password = "your-secure-password"
-
-  # Залежність, щоб Helm не намагався ставити графіки до запуску EKS
-  depends_on = [module.eks]
 }
