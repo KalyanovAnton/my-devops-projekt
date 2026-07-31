@@ -74,3 +74,9 @@ variable "ecr_repository_name" {
   default     = "dev-ops-ecr"
   description = "Назва нашого ECR репозиторію"
 }
+
+variable "db_name" {
+  description = "The name of the database"
+  type        = string
+  default     = "myapp"
+}

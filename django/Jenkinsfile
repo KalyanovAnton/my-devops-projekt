@@ -28,25 +28,22 @@ spec:
 
   environment {
     AWS_REGION    = 'us-west-2'
-    ECR_REPO_NAME = 'devops-projekt-ecr'
+    ECR_REPO_NAME = 'dev-ops-ecr'
     GITHUB_REPO   = 'KalyanovAnton/my-devops-projekt'
     IMAGE_TAG     = "${env.BUILD_NUMBER}"
   }
 
-  stages {
+ stages {
     stage('Build & Push Docker Image') {
       steps {
         container('kaniko') {
           script {
-            def awsAccountId = sh(script: 'aws sts get-caller-identity --query Account --output text', returnStdout: true).trim()
-            def ecrUrl = "${awsAccountId}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPO_NAME}"
+            def ecrUrl = "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/${ECR_REPO_NAME}"
 
             sh """
-              mkdir -p /kaniko/.docker
-              echo '{"credsStore": "ecr-login"}' > /kaniko/.docker/config.json
               /kaniko/executor \
                 --context=dir://. \
-                --dockerfile=Dockerfile \
+                --dockerfile=django/Dockerfile \
                 --destination=${ecrUrl}:${IMAGE_TAG} \
                 --cache=true
             """
@@ -69,9 +66,7 @@ spec:
               cd config-repo
 
               # 3. Оновлюємо тег у values.yaml
-              if [ -f "lesson-5/charts/django-app/values.yaml" ]; then
-                sed -i 's/tag:.*/tag: "${IMAGE_TAG}"/g' lesson-5/charts/django-app/values.yaml
-              elif [ -f "charts/django-app/values.yaml" ]; then
+              if [ -f "charts/django-app/values.yaml" ]; then
                 sed -i 's/tag:.*/tag: "${IMAGE_TAG}"/g' charts/django-app/values.yaml
               fi
 
