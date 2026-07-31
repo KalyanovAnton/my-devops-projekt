@@ -56,6 +56,8 @@ module "eks" {
   min_size      = var.min_size
 }
 
+
+
 # --- Провайдери Helm та Kubernetes ---
 
 provider "helm" {
@@ -82,6 +84,23 @@ provider "kubernetes" {
   }
 }
 
+resource "kubernetes_config_map" "db_config" {
+  metadata {
+    name      = "django-db-config"
+    namespace = "default"
+  }
+
+  data = {
+    POSTGRES_HOST = split(":", module.rds.endpoint)[0]
+    POSTGRES_DB   = var.db_name
+  }
+
+  depends_on = [
+    module.eks,
+    module.rds
+  ]
+}
+
 # --- Прикладні Модулі ---
 
 module "jenkins" {
@@ -99,8 +118,11 @@ module "argo_cd" {
   source        = "./modules/argo_cd"
   namespace     = "argocd"
   chart_version = "5.46.4"
-
-  depends_on = [module.eks]
+  db_host       = module.rds.endpoint
+  db_name       = module.rds.db_name
+  db_user       = var.db_username
+  db_password   = var.db_password
+  depends_on    = [module.eks]
 }
 
 module "monitoring" {

@@ -61,7 +61,7 @@ controller:
                   scm {
                     git {
                       remote {
-                        url('https://github.com/KalyanovAnton/DevOps')
+                        url('https://github.com/KalyanovAnton/my-devops-projekt.git')
                         credentials('github-token')
                       }
                       branches('*/main')
@@ -76,7 +76,7 @@ controller:
                               scm {
                                 git {
                                   remote {
-                                    url("https://github.com/KalyanovAnton/DevOps")
+                                    url("https://github.com/KalyanovAnton/my-devops-projekt.git")
                                     credentials("github-token")
                                   }
                                   branches("*/main")
